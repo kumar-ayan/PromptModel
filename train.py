@@ -33,12 +33,21 @@ def set_seed(seed: int):
 def get_device():
     if torch.cuda.is_available():
         try:
-            # Test if CUDA actually works with this GPU
-            torch.zeros(1).cuda()
+            # Check if GPU compute capability is supported by this PyTorch build
+            major, minor = torch.cuda.get_device_capability()
+            cap = f"{major}.{minor}"
+            # sm_120 (RTX 50-series) needs PyTorch nightly
+            supported_caps = [(5,0),(6,0),(6,1),(7,0),(7,5),(8,0),(8,6),(9,0)]
+            if (major, minor) not in supported_caps and major > 9:
+                raise RuntimeError(f"GPU compute capability sm_{major}{minor} not supported")
+            # Also run a real operation to be sure
+            a = torch.randn(2, 2, device="cuda")
+            _ = torch.matmul(a, a)
             return torch.device("cuda")
-        except RuntimeError:
-            print("⚠️  CUDA available but incompatible with this GPU. Falling back to CPU.")
-            print("   To fix: pip install --pre torch --index-url https://download.pytorch.org/whl/nightly/cu128")
+        except RuntimeError as e:
+            print(f"⚠️  CUDA unavailable for this GPU: {e}")
+            print("   Falling back to CPU.")
+            print("   To enable GPU: pip install --pre torch --index-url https://download.pytorch.org/whl/nightly/cu128")
     return torch.device("cpu")
 
 
